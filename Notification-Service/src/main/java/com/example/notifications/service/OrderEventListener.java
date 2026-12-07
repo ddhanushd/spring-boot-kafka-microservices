@@ -20,7 +20,12 @@ public class OrderEventListener {
     @KafkaListener(topics = "orders.created")
     public void handleOrderCreated(OrderCreatedEvent event) {
 
-        if (repository.existsByEventId(event.eventId())) {
+        int inserted = repository.insertIfAbsent(
+                event.eventId(),
+                LocalDateTime.now()
+        );
+
+        if (inserted == 0) {
             System.out.println("Duplicate event detected: " + event.eventId());
             return;
         }
@@ -33,12 +38,6 @@ public class OrderEventListener {
         System.out.println("Amount: " + event.amount());
 
         System.out.println("Sending order confirmation...");
-
-        //throw new RuntimeException("Simulated notification failure");
-         //Save only after processing succeeds
-        repository.save(
-                new ProcessedEvent(event.eventId(), LocalDateTime.now())
-        );
 
         System.out.println("================================");
     }

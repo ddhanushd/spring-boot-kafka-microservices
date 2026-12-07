@@ -19,11 +19,19 @@ public class PaymentService {
 
     public Payment processPayment(Payment payment) {
 
+        paymentRepository.insertIfAbsent(
+                payment.getEventId(),
+                payment.getOrderId(),
+                payment.getAmount()
+        );
+
         return paymentRepository.findByEventId(payment.getEventId())
-                .orElseGet(() -> {
-                    payment.setStatus("SUCCESS");
-                    return paymentRepository.save(payment);
-                });
+                .orElseThrow(() ->
+                        new IllegalStateException(
+                                "Payment could not be created or retrieved for event ID: "
+                                        + payment.getEventId()
+                        )
+                );
     }
 
     public Payment getPaymentById(Long id) {

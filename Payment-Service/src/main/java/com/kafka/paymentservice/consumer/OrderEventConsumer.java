@@ -20,6 +20,8 @@ public class OrderEventConsumer {
     @KafkaListener(topics = "orders.created", groupId = "payment-group")
     public void consumeOrderCreatedEvent(OrderCreatedEvent event) {
 
+        System.out.println("Kafka event received: " + event.eventId());
+
         Payment payment = new Payment();
         payment.setOrderId(event.orderId());
         payment.setAmount(event.amount());
