@@ -5,3 +5,26 @@ services:
     container_name: kafka
     ports:
       - "9092:9092"
+    volumes:
+      - kafka-data:/tmp/kraft-combined-logs
+
+  postgres:
+    image: postgres:17
+    container_name: postgres-db
+    environment:
+      POSTGRES_DB: notificationdb
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+volumes:
+  kafka-data:
+    external: true
+    name: 5e570512398053f98aa74dbc3d7e4817182d783c823282ab9b5ee9172f7c2462
+
+  postgres-data:
+    external: true
+    name: 1557c621a2bd5658a2120948822e7ea465286ad1c98cc34496a5b78c5efac634

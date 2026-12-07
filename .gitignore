@@ -20,3 +20,6 @@ target/
 .env
 .env.*
 !.env.example
+
+# Local database backups
+postgres-backup.sql
