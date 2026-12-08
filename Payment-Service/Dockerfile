@@ -1,3 +1,4 @@
+
 FROM maven:3.10.2-eclipse-temurin-25-noble AS build
 
 WORKDIR /app
@@ -15,6 +16,10 @@ RUN ./mvnw clean package -DskipTests
 FROM eclipse-temurin:25-jre-noble
 
 WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/target/*.jar app.jar
 
