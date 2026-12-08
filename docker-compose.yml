@@ -87,8 +87,8 @@ services:
 volumes:
   kafka-data:
     external: true
-    name: 5e570512398053f98aa74dbc3d7e4817182d783c823282ab9b5ee9172f7c2462
+    name: kafka-data
 
   postgres-data:
     external: true
-    name: 1557c621a2bd5658a2120948822e7ea465286ad1c98cc34496a5b78c5efac634
+    name: postgres-data
