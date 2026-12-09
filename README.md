@@ -2,22 +2,28 @@
 
 A backend microservices project built using **Spring Boot, Apache Kafka, PostgreSQL, and Docker Compose**.
 
-The project demonstrates event-driven communication between independent microservices using Kafka. Each service has its own database and can run independently in a containerized environment.
+The project demonstrates event-driven communication between independent microservices using Kafka. It also includes a Spring Cloud API Gateway that provides a single entry point for accessing the services.
+
+Each service runs independently in a Docker container, with persistent data storage using Docker volumes.
 
 ## Architecture
 
-The project currently consists of three microservices:
+The project consists of four application components:
 
-| Service | Port | Responsibility |
+| Component | Port | Responsibility |
 |---|---:|---|
+| API-Gateway | 8080 | Single entry point that routes client requests |
 | Order-Service | 8081 | Handles order creation and retrieval |
 | Notification-Service | 8082 | Consumes order events and processes notifications |
 | Payment-Service | 8083 | Consumes order events and processes payments |
 
+Kafka handles asynchronous event communication between services, while PostgreSQL provides persistent data storage.
+
 ### Technology Stack
 
-- Java
+- Java 25
 - Spring Boot
+- Spring Cloud Gateway (Server Web MVC)
 - Spring Data JPA
 - Spring Boot Actuator
 - Apache Kafka
@@ -28,13 +34,51 @@ The project currently consists of three microservices:
 
 ## How It Works
 
-1. A client sends an order request to Order-Service.
-2. Order-Service saves the order in PostgreSQL.
-3. Order-Service publishes an order-created event to Kafka.
-4. Payment-Service consumes the event and processes the payment.
-5. Notification-Service consumes the event and processes the notification.
+1. A client sends an order request through the API Gateway.
+2. The API Gateway forwards the request to Order-Service.
+3. Order-Service saves the order in PostgreSQL.
+4. Order-Service publishes an order-created event to Kafka.
+5. Payment-Service consumes the event and processes the payment.
+6. Notification-Service consumes the event and processes the notification.
 
 Kafka enables asynchronous communication between the services without requiring direct synchronous calls between them.
+
+## API Gateway
+
+The project includes a Spring Cloud Gateway (Server Web MVC) that provides a single entry point for accessing the microservices.
+
+**Gateway Base URL:** `http://localhost:8080`
+
+### Configured Routes
+
+| Gateway Endpoint | Target Service |
+|---|---|
+| `/orders/**` | Order-Service (`8081`) |
+| `/payments/**` | Payment-Service (`8083`) |
+| `/notifications/**` | Notification-Service (`8082`) |
+| `/notification-health` | Notification-Service Actuator health endpoint |
+
+The notification-health route forwards requests to `/actuator/health` on Notification-Service.
+
+**Note:** Notification-Service currently processes Kafka events and does not expose a business REST controller. The `/notifications/**` route is configured, but business REST operations are not yet implemented.
+
+### Test Gateway Routes
+
+```powershell
+# Order-Service
+Invoke-RestMethod http://localhost:8080/orders
+
+# Payment-Service
+Invoke-RestMethod http://localhost:8080/payments
+
+# Notification-Service health
+Invoke-RestMethod http://localhost:8080/notification-health
+
+# API Gateway health
+Invoke-RestMethod http://localhost:8080/actuator/health
+```
+
+The Gateway uses a separate Docker Spring profile to communicate with services through Docker Compose service names.
 
 ## Prerequisites
 
@@ -48,7 +92,7 @@ Docker Desktop must be running before starting the application.
 
 ## Getting Started
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```powershell
 git clone https://github.com/ddhanushd/spring-boot-kafka-microservices.git
@@ -56,7 +100,7 @@ git clone https://github.com/ddhanushd/spring-boot-kafka-microservices.git
 cd spring-boot-kafka-microservices
 ```
 
-### 2. Create Docker volumes
+### 2. Create Docker Volumes
 
 The project uses external named volumes to persist Kafka and PostgreSQL data.
 
@@ -68,7 +112,7 @@ docker volume create kafka-data
 docker volume create postgres-data
 ```
 
-### 3. Start the application
+### 3. Start the Application
 
 Run the following command from the project root:
 
@@ -80,19 +124,26 @@ This builds and starts:
 
 - Kafka
 - PostgreSQL
+- API-Gateway
 - Order-Service
 - Notification-Service
 - Payment-Service
 
-### 4. Check container health
+### 4. Check Container Health
 
 ```powershell
 docker compose ps
 ```
 
-All five containers should eventually report `healthy`.
+Kafka, PostgreSQL, and the three microservices have Docker health checks. The API Gateway currently starts without a Docker health check, so verify its application health using its Actuator endpoint:
 
-### 5. Stop the application
+```powershell
+Invoke-RestMethod http://localhost:8080/actuator/health
+```
+
+A healthy Gateway returns a status of `UP`.
+
+### 5. Stop the Application
 
 ```powershell
 docker compose down
@@ -106,13 +157,15 @@ Do not use `docker compose down -v` if you want to preserve your database and Ka
 
 ### Order-Service
 
-Base URL:
+Direct Base URL:
 
-```text
-http://localhost:8081
-```
+`http://localhost:8081`
 
-#### Create an order
+Gateway Base URL:
+
+`http://localhost:8080`
+
+#### Create an Order
 
 **POST** `/orders`
 
@@ -125,7 +178,7 @@ Example request body:
 }
 ```
 
-PowerShell example:
+PowerShell example through the API Gateway:
 
 ```powershell
 $body = @{
@@ -133,46 +186,55 @@ $body = @{
     amount = 2000
 } | ConvertTo-Json
 
-Invoke-RestMethod -Uri "http://localhost:8081/orders" -Method Post -ContentType "application/json" -Body $body
+Invoke-RestMethod -Uri "http://localhost:8080/orders" -Method Post -ContentType "application/json" -Body $body
 ```
 
-#### Retrieve orders
+#### Retrieve Orders
 
 **GET** `/orders`
 
 ```powershell
-Invoke-RestMethod -Uri "http://localhost:8081/orders" -Method Get
+Invoke-RestMethod -Uri "http://localhost:8080/orders" -Method Get
 ```
 
-### Health Checks
+### Payment-Service
 
-Each Spring Boot service exposes an Actuator health endpoint.
+#### Retrieve Payments
 
-| Service | Health endpoint |
+**GET** `/payments`
+
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8080/payments" -Method Get
+```
+
+The Gateway forwards this request to Payment-Service.
+
+## Health Checks
+
+Each Spring Boot application exposes an Actuator health endpoint.
+
+| Component | Health Endpoint |
 |---|---|
-| Order-Service | http://localhost:8081/actuator/health |
-| Notification-Service | http://localhost:8082/actuator/health |
-| Payment-Service | http://localhost:8083/actuator/health |
+| API-Gateway | `http://localhost:8080/actuator/health` |
+| Order-Service | `http://localhost:8081/actuator/health` |
+| Notification-Service | `http://localhost:8082/actuator/health` |
+| Payment-Service | `http://localhost:8083/actuator/health` |
 
 Example:
 
 ```powershell
-Invoke-RestMethod -Uri "http://localhost:8081/actuator/health" -Method Get
+Invoke-RestMethod -Uri "http://localhost:8080/actuator/health" -Method Get
 ```
 
-A healthy service returns:
-
-```json
-{
-  "status": "UP"
-}
-```
+A healthy application returns a status of `UP`.
 
 ## Docker Logs
 
 View logs for individual services:
 
 ```powershell
+docker compose logs api-gateway
+
 docker compose logs order-service
 
 docker compose logs notification-service
@@ -189,10 +251,17 @@ Follow logs continuously:
 ```powershell
 docker compose logs -f
 ```
+
 ## Project Structure
 
 ```text
 spring-boot-kafka-microservices/
+│
+├── API-Gateway/
+│   ├── src/
+│   ├── Dockerfile
+│   ├── .dockerignore
+│   └── pom.xml
 │
 ├── Order-Service/
 │   ├── src/
@@ -220,7 +289,6 @@ spring-boot-kafka-microservices/
 
 Planned improvements:
 
-- API Gateway
 - Service Discovery with Eureka
 - Centralized Configuration Server
 - Saga Pattern
@@ -231,3 +299,8 @@ Planned improvements:
 - Swagger / OpenAPI
 - Automated Integration Testing
 
+## Author
+
+**Dhanush Devaraj**
+
+GitHub: https://github.com/ddhanushd
