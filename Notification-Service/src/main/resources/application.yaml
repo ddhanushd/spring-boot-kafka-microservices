@@ -1,40 +1,48 @@
+spring:
+  application:
+    name: notification-service
 
-  spring:
-    application:
-      name: notification-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/notificationdb
+    username: admin
+    password: admin123
+    driver-class-name: org.postgresql.Driver
 
-    datasource:
-      url: jdbc:postgresql://localhost:5432/notificationdb
-      username: admin
-      password: admin123
-      driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
 
-    jpa:
-      hibernate:
-        ddl-auto: update
-      show-sql: true
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: notification-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        "[spring.json.value.default.type]": com.example.notifications.entity.OrderCreatedEvent
+        "[spring.json.use.type.headers]": false
+        "[spring.json.trusted.packages]": com.example.notifications.entity
 
-    kafka:
-      bootstrap-servers: localhost:9092
-      consumer:
-        group-id: notification-group
-        auto-offset-reset: earliest
-        key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-        value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
-        properties:
-          spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
-          "[spring.json.value.default.type]": com.example.notifications.entity.OrderCreatedEvent
-          "[spring.json.use.type.headers]": false
-          "[spring.json.trusted.packages]": com.example.notifications.entity
+server:
+  port: 8082
 
-  server:
-    port: 8082
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: always
 
-  management:
-    endpoints:
-      web:
-        exposure:
-          include: health
-    endpoint:
-      health:
-        show-details: always
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true

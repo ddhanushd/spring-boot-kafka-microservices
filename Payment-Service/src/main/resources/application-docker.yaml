@@ -1,6 +1,16 @@
+
 spring:
   datasource:
     url: jdbc:postgresql://postgres:5432/paymentdb
 
   kafka:
     bootstrap-servers: kafka:19092
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://discovery-server:8761/eureka/
+  instance:
+    prefer-ip-address: true
